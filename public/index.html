@@ -304,7 +304,7 @@ const arrow=(now,prev,better,dp=0,words)=>{
   return `<i class="ar ${c}" role="img" aria-label="${say}"></i>`+(words?`<span class="chg">${d===0?"No change":esc(words(Math.abs(d),d>0))}</span>`:");
 };
 let data=SNAPSHOT,page=0,pages=[],rot,tickKey="";
-const tag=k=>(data.sample||[]).includes(k)?'<span class="tag">Sample</span>':"";
+const tag=k=>(data.sample||[]).includes(k)?'<span class="tag">Sample</span>':""";
 
 /* ---------- layout: fixed 1920x1080 on TVs, scrolling page elsewhere. ?view=tv or ?view=mobile forces one ---------- */
 const VIEW=(new URLSearchParams(location.search).get("view")||"").toLowerCase();
