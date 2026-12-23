@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en" class="locked">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Service Board">
+<meta name="theme-color" content="#081526">
+<title>Lewis Ford Service Dashboard</title>
+<meta name="claude:search" content="A dark landscape TV dashboard for the Lewis Ford service department. Shows advisors ranked by hours sold with open tickets and tickets over 30 days, store totals, policy and unapplied time, open repair orders by age, MPI utilization, check-in time, effective labor rate and declined sales, with a scrolling ticker of daily RO counts. Opens with a five-digit code keypad. Similar to a service department wallboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#081526;--panel:#0f2138;--line:#1d3555;--ink:#f3f6fa;--dim:#9db0c8;--red:#e3122d;--alert:#ff7a7a;--good:#3fd07f;--bar:#4aa8ff;--gold:#f2c14e;--lfs:#4aa8ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{color:var(--ink);font:20px/1.3 Inter,system-ui,sans-serif}
+.num,h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;background:var(--bg);transform-origin:center;display:grid;grid-template-rows:118px 178px minmax(0,1fr) 84px;overflow:hidden}
+.tag{display:inline-block;font:600 13px/1 Inter,sans-serif;color:var(--dim);border:1px dashed #4d6788;border-radius:4px;padding:3px 6px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+/* Trend arrows: up and green = better than the previous day, down and red = worse, gray bar = no change */
+.ar{display:inline-block;width:0;height:0;border:11px solid transparent;border-top-width:0;border-bottom:18px solid var(--good);margin-left:10px;vertical-align:middle;flex:none}
+.ar.dn{border-bottom-width:0;border-top:18px solid var(--alert)}
+.ar.eq{width:16px;height:4px;border:0;border-radius:2px;background:#7d93b0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* Code screen: covers the board until the right code goes in */
+.locked #stage{visibility:hidden}
+#gate{display:none}
+.locked #gate{--u:clamp(8px,min(1.12vh,2.5vw),24px);position:fixed;inset:0;z-index:10;overflow:auto;display:grid;place-content:center;justify-items:center;gap:calc(var(--u)*2.4);padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);background:linear-gradient(#0d1f37,#081526);text-align:center}
+#gate svg{height:calc(var(--u)*8);width:auto}
+.locked #gate h1{text-align:center;font-size:calc(var(--u)*4.4);margin:calc(var(--u)*1.4) 0 calc(var(--u)*.6)}
+#gate p{margin:0;color:var(--dim);font-size:max(15px,calc(var(--u)*1.9));min-height:1.4em}
+#gate p.bad{color:var(--alert)}
+.pips{display:flex;justify-content:center;gap:calc(var(--u)*1.8);margin-top:calc(var(--u)*2)}
+.pips i{width:calc(var(--u)*2);height:calc(var(--u)*2);border-radius:50%;border:2px solid var(--dim)}
+.pips i.on{background:var(--gold);border-color:var(--gold)}
+.keys{display:grid;grid-template-columns:repeat(3,calc(var(--u)*10));gap:calc(var(--u)*1.2)}
+.keys button{height:calc(var(--u)*7);min-height:44px;border:1px solid var(--line);border-radius:calc(var(--u)*1.2);background:var(--panel);color:var(--ink);font:600 calc(var(--u)*3.6)/1 "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.keys button.w{font-size:calc(var(--u)*2.4);color:var(--dim)}
+.keys button:active{background:var(--line)}.keys button:disabled{opacity:.4}
+.keys button:focus-visible,#lock:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-height:480px){.locked #gate{--u:clamp(6px,2.1vh,9px);grid-template-columns:auto auto;align-items:center;column-gap:48px}}
+</style>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+  <div>
+    <svg viewBox="0 0 170 84" role="img" aria-label="Lewis 80">
+      <rect x="2" y="2" width="166" height="80" rx="12" fill="none" stroke="#e3122d" stroke-width="4"/>
+      <text x="14" y="58" textLength="88" lengthAdjust="spacingAndGlyphs" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="44" fill="#f3f6fa">LEWIS</text>
+      <rect x="112" y="16" width="44" height="52" rx="6" fill="#e3122d"/>
+      <text x="134" y="58" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="42" fill="#fff">80</text>
+    </svg>
+    <h1 id="gateT">Lewis Ford Service Dashboard</h1>
+    <p id="gateMsg" role="status">Enter the 5-digit code</p>
+    <div class="pips" id="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="keys" id="keys"></div>
+</div>
+<div id="stage">
+<style>
+header{display:grid;grid-template-columns:420px 1fr 420px;align-items:center;padding:0 48px;background:linear-gradient(#0d1f37,#081526);border-bottom:4px solid var(--red)}
+.brand{display:flex;align-items:center;gap:18px}
+.brand svg{height:74px;width:auto;flex:none}
+.brand b{display:block;font-size:26px;line-height:1.15}
+.brand small{display:block;color:var(--dim);font-size:18px}
+h1{margin:0;text-align:center;font-size:66px;font-weight:700;line-height:1}
+.when{text-align:right}
+.when .num{font-size:52px;font-weight:600;line-height:1}
+.when div{color:var(--dim);font-size:19px}
+</style>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 170 84" role="img" aria-label="Lewis 80">
+      <rect x="2" y="2" width="166" height="80" rx="12" fill="none" stroke="#e3122d" stroke-width="4"/>
+      <text x="14" y="58" textLength="88" lengthAdjust="spacingAndGlyphs" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="44" fill="#f3f6fa">LEWIS</text>
+      <rect x="112" y="16" width="44" height="52" rx="6" fill="#e3122d"/>
+      <text x="134" y="58" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="42" fill="#fff">80</text>
+    </svg>
+    <div><b>Lewis Ford</b><small>Service department</small></div>
+  </div>
+  <h1>Service Dashboard</h1>
+  <div class="when"><div class="num" id="clock"></div><div id="period"></div></div>
+</header>
+
+<style>
+.boxes{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:24px;padding:22px 48px 0}
+.box{background:var(--panel);border-radius:14px;padding:12px 26px;display:grid;grid-template-columns:repeat(var(--n),auto);justify-content:space-between;align-content:center;gap:12px 14px;border-left:8px solid var(--c)}
+.box h2{grid-column:1/-1;margin:0;font-size:32px;font-weight:700;line-height:1}
+.kv .num{font-size:48px;font-weight:600;line-height:1;white-space:nowrap}
+.kv div:last-child{color:var(--dim);font-size:17px;white-space:nowrap}
+.kv.warn .num{color:var(--gold)}.kv.bad .num{color:var(--alert)}
+</style>
+<section class="boxes" id="boxes"></section>
+<style>
+main{min-height:0;display:grid;grid-template-columns:1fr 440px;gap:28px;padding:22px 48px 22px}
+.board{min-height:0;background:var(--panel);border-radius:16px;padding:10px 26px 12px;display:flex;flex-direction:column}
+.thead,.row{display:grid;grid-template-columns:64px 322px minmax(0,1fr) 80px 128px 136px 136px 124px;align-items:center;gap:14px}
+.thead{color:var(--dim);font-size:17px;font-weight:600;padding:10px 0;border-bottom:2px solid var(--line)}
+.thead span{text-align:center}.thead span:nth-child(2){text-align:left}
+.thead .tag{display:table;margin:4px auto 0}
+.rows{flex:1;min-height:0;display:grid;transition:opacity .5s}
+.row{border-bottom:1px solid var(--line);font-size:28px}
+.row:last-child{border-bottom:0}
+.rk{font-family:"Barlow Condensed",sans-serif;font-size:42px;font-weight:700;color:var(--dim);text-align:center}
+.top .rk{color:var(--bg);background:var(--gold);border-radius:10px;line-height:54px}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrs{display:grid;grid-template-columns:minmax(0,1fr) 96px;align-items:center;gap:12px}
+.hrs u{display:block;height:28px}
+.hrs i{display:block;height:100%;background:var(--bar);border-radius:0 6px 6px 0}
+.hrs .num{text-align:right;font-size:40px;font-weight:700;white-space:nowrap}
+.row .r{text-align:center;font-family:"Barlow Condensed",sans-serif;font-size:38px;font-weight:600}
+.row .t{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.row .t b{grid-column:2;font-weight:600}.row .t .ar{grid-column:3;border-left-width:9px;border-right-width:9px;margin-left:8px}
+.row .t .up{border-bottom-width:15px}.row .t .dn{border-top-width:15px}
+.pager .ar{border-left-width:7px;border-right-width:7px;margin:0 6px 3px 0}.pager .up{border-bottom-width:11px}.pager .dn{border-top-width:11px;margin-left:14px}
+#lock{display:none;border:1px solid var(--line);border-radius:6px;background:none;color:var(--dim);font:600 14px/1 Inter,sans-serif;padding:3px 12px;cursor:pointer}
+.board:hover #lock,#lock:focus-visible{display:block}
+.fluid #lock{display:block;align-self:flex-start;min-height:44px;padding:0 18px;margin-top:6px}
+.row .old{color:var(--alert)}
+.na{color:#7d93b0}
+.pager{display:flex;justify-content:space-between;gap:20px;color:var(--dim);font-size:16px;padding-top:8px}
+</style>
+<main>
+  <section class="board">
+    <div class="thead" id="thead"></div>
+    <div class="rows" id="rows"></div>
+    <div class="pager"><span id="pageLabel"></span><span><i class="ar up"></i>Better <i class="ar dn"></i>Worse than previous day</span><span id="source"></span><button id="lock" type="button">Lock</button></div>
+  </section>
+<style>
+.side{min-height:0;display:grid;grid-template-rows:auto repeat(4,minmax(0,1fr));gap:12px}
+.side h2{margin:0;font-size:34px;font-weight:700;line-height:1}
+.ld{background:var(--panel);border-radius:16px;padding:8px 22px;display:flex;flex-direction:column;justify-content:center;border-top:5px solid var(--gold)}
+.ld .cat{font-size:20px;font-weight:600}
+.ld .big{font-size:60px;font-weight:700;line-height:1;color:var(--gold);margin:4px 0 2px}
+.ld .big small{font-size:30px;font-weight:600;margin-left:8px}
+.ld .big{display:flex;align-items:center;white-space:nowrap}.ld .big .ar{border-left-width:14px;border-right-width:14px;margin-left:18px}.ld .big .up{border-bottom-width:23px}.ld .big .dn{border-top-width:23px}
+.ld .chg{font:600 20px/1 Inter,sans-serif;margin-left:10px;color:var(--good)}.ld .dn+.chg{color:var(--alert)}.ld .eq+.chg{color:var(--dim)}
+.ld .def{color:var(--dim);font-size:17px}
+</style>
+  <aside class="side" id="side"></aside>
+</main>
+
+<style>
+.ticker{display:grid;grid-template-columns:auto minmax(0,1fr);background:#050e1a;border-top:3px solid var(--red)}
+.ticker .lab{display:flex;align-items:center;padding:0 28px 0 48px;background:var(--red);font:700 32px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap;z-index:1}
+.ticker .lab .tag{color:#fff;border-color:#fff}
+.win{overflow:hidden;display:flex;align-items:center}
+.track{display:flex;flex:none;width:max-content;will-change:transform;animation:slide 60s linear infinite}
+.grp{display:flex;flex:none}
+.day{flex:none;display:flex;align-items:baseline;gap:12px;padding:0 34px;border-right:2px solid var(--line);font-family:"Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap;line-height:1.1}
+.day span{font-size:30px;font-weight:500;color:var(--dim)}
+.day b{font-size:42px;font-weight:700}
+.day.best b{color:var(--gold)}
+/* Starts on the second copy and slides right to the first: left-to-right travel with no seam */
+@keyframes slide{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.win{overflow-x:auto}}
+</style>
+<footer class="ticker"><div class="lab" id="tickLab"></div><div class="win"><div class="track" id="track"></div></div></footer>
+<style>
+/* Phones, tablets and narrow windows: a scrolling layout. The TV layout above is untouched. */
+html.fluid,html.fluid body{height:auto;overflow:visible;background:var(--bg)}
+html.fluid body{overflow-x:clip;-webkit-text-size-adjust:100%}
+.fluid #stage{position:static;width:auto;height:auto;min-height:100vh;transform:none!important;display:flex;flex-direction:column;overflow:visible;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.fluid header{grid-template-columns:auto minmax(0,1fr) auto;gap:16px;padding:calc(14px + env(safe-area-inset-top)) 20px 14px}
+.fluid h1{font-size:32px;text-align:left}
+.fluid .brand svg{height:48px}.fluid .brand div{display:none}
+.fluid .when .num{font-size:28px}.fluid .when div{font-size:13px}
+.fluid .boxes{grid-template-columns:1fr 1fr;gap:12px;padding:14px 20px 0}
+.fluid .box{padding:14px 16px;border-left-width:6px;gap:8px 10px}
+.fluid .box:first-child{grid-column:1/-1}
+.fluid .box h2{font-size:23px}
+.fluid .kv .num{font-size:29px}.fluid .kv div:last-child{font-size:13px;white-space:normal}
+.fluid main{display:flex;flex-direction:column;gap:14px;padding:14px 20px 18px}
+.fluid .side{order:-1;grid-template-columns:1fr 1fr;grid-template-rows:none;gap:12px}
+.fluid .side h2{display:none}
+.fluid .ld{padding:12px 16px}
+.fluid .ld .cat{font-size:15px}.fluid .ld .big{font-size:38px}.fluid .ld .big small{font-size:20px}.fluid .ld .def{font-size:13px}
+.fluid .board{padding:6px 16px 12px}
+.fluid .thead,.fluid .row{grid-template-columns:36px minmax(0,1.9fr) minmax(0,1.3fr) repeat(5,minmax(0,.8fr));gap:8px}
+.fluid .thead{font-size:13px}.fluid .thead .tag{font-size:10px;padding:2px 3px;white-space:normal}
+.fluid .kv .ar,.fluid .row .t .ar{border-left-width:6px;border-right-width:6px;margin-left:5px}.fluid .kv .up,.fluid .row .t .up{border-bottom-width:10px}.fluid .kv .dn,.fluid .row .t .dn{border-top-width:10px}
+.fluid .kv .eq,.fluid .row .t .eq{width:9px;height:3px;border:0}
+.fluid .ld .chg{font-size:14px;margin-left:7px}.fluid .ld .big .ar{border-left-width:9px;border-right-width:9px;margin-left:12px}.fluid .ld .big .up{border-bottom-width:15px}.fluid .ld .big .dn{border-top-width:15px}
+.fluid .rows{display:block}
+.fluid .row{font-size:16px;padding:9px 0}
+.fluid .rk{font-size:24px}.fluid .top .rk{line-height:34px;border-radius:8px}
+.fluid .hrs{grid-template-columns:1fr}.fluid .hrs u{display:none}.fluid .hrs .num{font-size:24px;text-align:center}
+.fluid .row .r{font-size:22px}
+.fluid .pager{flex-direction:column;gap:4px;font-size:13px}
+.fluid .nm{white-space:normal;line-height:1.2}
+.fluid main{flex:1}
+.fluid .ticker{position:sticky;bottom:0;height:calc(54px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:2}
+.fluid .ticker .lab{font-size:19px;padding:0 14px}
+.fluid .day{padding:0 18px;gap:8px}.fluid .day span{font-size:19px}.fluid .day b{font-size:26px}
+/* iPad on its side: metrics return to the right of the advisors, like the TV */
+@media (min-width:1000px) and (orientation:landscape){
+.fluid header{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:8px}.fluid .boxes{padding-top:12px}.fluid main{padding-top:12px;padding-bottom:12px}.fluid .box{padding:10px 16px}
+.fluid .pager{flex-direction:row;flex-wrap:wrap;gap:2px 18px}.fluid .ld{padding:6px 16px}.fluid .side{gap:10px}
+.fluid .boxes{grid-template-columns:1.45fr 1fr 1fr}.fluid .box:first-child{grid-column:auto}
+.fluid .kv .num{font-size:27px}.fluid .box{gap:8px}
+.fluid main{display:grid;grid-template-columns:minmax(0,1fr) 270px;align-items:stretch}
+.fluid .side{order:0;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr))}
+.fluid .ld .big{font-size:36px;flex-wrap:wrap}
+.fluid .rows{display:grid}.fluid .row{font-size:18px;padding:4px 0}.fluid .row .r,.fluid .hrs .num{font-size:25px}
+}
+/* iPhone on its side: let the ticker scroll away so it does not eat a short screen */
+@media (max-height:480px){.fluid .ticker{position:static}}
+@media (max-width:699px){
+.fluid header{grid-template-columns:auto minmax(0,1fr);padding:calc(12px + env(safe-area-inset-top)) 14px 12px}.fluid h1{font-size:26px}.fluid .when{grid-column:1/-1;display:flex;gap:12px;align-items:baseline}
+.fluid .boxes{grid-template-columns:1fr;padding:12px 14px 0}.fluid main{padding:12px 14px 16px}
+.fluid .kv .num{font-size:25px}.fluid .box:first-child .kv .num{font-size:22px}.fluid .box:first-child{padding:12px}
+.fluid .row .t::before{grid-column:1/-1}.fluid .row .t .ar{border-left-width:4px;border-right-width:4px;margin-left:3px}.fluid .row .t .up{border-bottom-width:8px}.fluid .row .t .dn{border-top-width:8px}
+.fluid .ld .big{flex-wrap:wrap}.fluid .ld .big .ar{margin-left:9px}.fluid .ld .chg{flex-basis:100%;margin:5px 0 3px;font-size:13px}
+.fluid .side{gap:10px}.fluid .ld{padding:10px 12px}.fluid .ld .big{font-size:30px}
+.fluid .cat .tag{display:table;margin:4px 0 0}
+.fluid .thead{display:none}
+.fluid .row{grid-template-columns:34px repeat(6,minmax(0,1fr));gap:6px 4px;padding:12px 0}
+.fluid .rk{grid-row:1/span 2;align-self:start}
+.fluid .nm{grid-column:2/-1;font-size:18px}
+.fluid .hrs,.fluid .row .r{grid-row:2;font-size:19px}
+.fluid .hrs{order:0;gap:0}.fluid .hrs .num{font-size:19px;line-height:1.3}
+.fluid .hrs::before,.fluid .row .r::before{content:attr(data-l);display:block;font:600 11px/1.3 Inter,sans-serif;color:var(--dim);text-align:center}
+.fluid .ticker .lab .tag{display:none}
+}
+</style>
+</div>
+<script>
+{
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+const API_URL = "/.netlify/functions/feed"; // hosted feed: returns the same shape as SNAPSHOT (server checks the view token)
+const REFRESH_MIN = 5;           // how often live data reloads
+const PAGE_SIZE = 8;             // advisors per page on the TV
+const PAGE_SECONDS = 15;         // seconds per page when there is more than one
+const MIN_RO_RANK = 10;          // hide advisors under this many ROs
+const TICKER_DIRECTION = "left"; // "left" = right to left, like a news ticker; "right" = left to right
+const TICKER_SPEED = 90;         // pixels per second
+
+// Access code: checked by the server (/.netlify/functions/unlock). The right code earns a view token that
+// this device keeps; the code itself is never stored here. Changing the code in Netlify signs every device out.
+const CODE_LENGTH = 5;
+const MAX_TRIES = 5, WAIT_SECONDS = 30;
+
+/* ============================================================
+   DATA
+   Real: store totals and advisor ROs, hours, hrs/RO and CP $/RO, from the Service Advisor Scoreboard on Dec 23, 2026.
+   Sample: every group named in `sample`. Take a name out of the list once that number is real and its Sample tag goes away.
+   null shows as a dash.
+   ============================================================ */
+const SNAPSHOT = {
+  period:"December 1–23, 2026",
+  source:"Store and advisor totals from the 12/23 scoreboard",
+  sample:["expense","open","tickets","mpi","checkin","elr","declined","daily","prev"],
+  store:{sales:342000, ros:829, hours:1176.3},
+  expense:{policy:4215, unapplied:2680, supplies:9860},
+  open:{total:96, over30:14, over60:5},           // over30 includes over60
+  metrics:{mpi:.84, checkinSec:462, declined:86420},
+  // ELR = labor sales ÷ bill hours, by pay type. The big number is all pay types combined.
+  elr:{cp:{labor:93080, hours:588}, warranty:{labor:45625, hours:306}, internal:{labor:36247, hours:282.3}},
+  // Where each number stood at the end of the previous business day. Drives the arrows.
+  // Declined sales only climbs through the month, so its arrow compares single days: [latest day, day before].
+  prev:{hpr:1.41, dpr:409, open:99, mpi:.83, checkinSec:480, elr:149.58, declinedDays:[3480,4120],
+    // name: [hrs/RO, CP $/RO, open tickets]
+    advisors:{"Kaleb Forguson":[1.57,271,23],"Christian Clegg":[1.43,188,18],"Chris Franco":[3.31,934,12],"Jimmy Johnson":[1.38,221,17],
+      "Jordan Forguson":[1.52,0,12],"Jose \"Cynthia\" Aguilar":[0.78,146,12],"Natasha Marquez":[null,null,5]}},
+  // [name, ROs, hours sold, hrs/RO, CP $/RO, open tickets, open over 30 days]
+  advisors:[
+    ["Kaleb Forguson",184,294.5,1.60,276,21,2],
+    ["Christian Clegg",175,247.5,1.41,191,19,3],
+    ["Chris Franco",51,171.4,3.36,920,12,4],
+    ["Jimmy Johnson",120,167.8,1.40,218,15,1],
+    ["Jordan Forguson",91,136.8,1.50,0,13,2],
+    ["Jose \"Cynthia\" Aguilar",134,105.3,0.79,150,11,1],
+    ["Natasha Marquez",null,null,null,null,5,1]    // on page 2 of the scoreboard, so her totals weren't in the screenshot
+  ],
+  daily:[["2026-12-01",42],["2026-12-02",61],["2026-12-03",47],["2026-12-04",44],["2026-12-05",21],
+    ["2026-12-07",52],["2026-12-08",46],["2026-12-09",43],["2026-12-10",45],["2026-12-11",41],["2026-12-12",19],
+    ["2026-12-14",50],["2026-12-15",44],["2026-12-16",47],["2026-12-17",42],["2026-12-18",40],["2026-12-19",18],
+    ["2026-12-21",55],["2026-12-22",48],["2026-12-23",24]]
+};
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DASH='<span class="na">—</span>';
+const show=(n,f)=>n==null||!isFinite(n)?DASH:esc(f(+n));
+const int=n=>Math.round(n).toLocaleString("en-US");
+const money=n=>"$"+int(n);
+const kMoney=n=>n>=1000?"$"+(n/1000).toFixed(n>=100000?0:1)+"K":money(n);
+const mmss=s=>Math.floor(Math.round(s)/60)+":"+String(Math.round(s)%60).padStart(2,"0");
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const day=iso=>{const p=String(iso).split("-");return MON[p[1]-1]+" "+(+p[2])};
+/* better: 1 when higher is better, -1 when lower is better. dp: decimals shown on the board, so a hidden change never draws an arrow */
+const arrow=(now,prev,better,dp=0,words)=>{
+  if(now==null||prev==null||!isFinite(now)||!isFinite(prev))return "";
+  const k=10**dp,d=(Math.round(now*k)-Math.round(prev*k))/k,c=d===0?"eq":d*better>0?"up":"dn";
+  const say={up:"Better than previous day",dn:"Worse than previous day",eq:"No change from previous day"}[c];
+  return `<i class="ar ${c}" role="img" aria-label="${say}"></i>`+(words?`<span class="chg">${d===0?"No change":esc(words(Math.abs(d),d>0))}</span>`"");
+};
+let data=SNAPSHOT,page=0,pages=[],rot,tickKey="";
+const tag=k=>(data.sample||[]).includes(k)?'<span class="tag">Sample</span>':"";
+
+/* ---------- layout: fixed 1920x1080 on TVs, scrolling page elsewhere. ?view=tv or ?view=mobile forces one ---------- */
+const VIEW=(new URLSearchParams(location.search).get("view")||"").toLowerCase();
+const FLUID=matchMedia("(pointer: coarse), (max-aspect-ratio: 13/10), (max-width: 899px), (max-height: 420px)");
+const isFluid=()=>VIEW==="tv"?false:VIEW==="mobile"||FLUID.matches;
+let was=null;
+const layout=()=>{
+  const f=isFluid();document.documentElement.classList.toggle("fluid",f);
+  if(!f)$("stage").style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;
+  if(was!==null&&was!==f&&!document.documentElement.classList.contains("locked")){page=0;tickKey="";render()}
+  was=f;
+};
+
+const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})};
+
+async function load(){
+  if(API_URL)try{const r=await fetch(API_URL,{cache:"no-store",headers:{"x-view-token":mem.get()||""}});
+    if(r.status===401){lock();return}
+    if(r.ok){const j=await r.json();if(j.advisors&&j.store)data=j}}catch(e){/* keep the last good data on screen */}
+  render();
+}
+function render(){
+  const s=data.store||{},x=data.expense||{},o=data.open||{},m=data.metrics||{},v=data.prev||{};
+  $("period").textContent=data.period+" · MTD";
+  $("source").textContent=data.source||"";
+
+  const kv=(v,l,c="")=>`<div class="kv ${c}"><div class="num">${v}</div><div>${l}</div></div>`;
+  const box=(c,t,items)=>`<div class="box" style="--c:${c};--n:${items.length}"><h2>${t}</h2>${items.join("")}</div>`;
+  $("boxes").innerHTML=
+    box("var(--lfs)","Lewis Ford"+(tag("prev")&&'<span class="tag">Sample arrows</span>'),[kv(show(s.sales,kMoney),"Total sales"),kv(show(s.ros,int),"ROs"),kv(show(s.hours,n=>n.toFixed(1)),"Hours sold"),
+      kv(show(s.hours/s.ros,n=>n.toFixed(2))+arrow(s.hours/s.ros,v.hpr,1,2),"Hrs / RO"),kv(show(s.sales/s.ros,money)+arrow(s.sales/s.ros,v.dpr,1),"$ / RO")])+ 
+    box("#93a8c6","Expenses MTD"+tag("expense"),[kv(show(x.policy,money),"Service policy"),kv(show(x.unapplied,money),"Unapplied time"),kv(show(x.supplies,money),"Shop supplies")])+
+    box("var(--red)","Open ROs"+tag("open"),[kv(show(o.total,int)+arrow(o.total,v.open,-1),"Total open"),kv(show(o.over30,int),"Over 30 days",o.over30>0?"warn":""),kv(show(o.over60,int),"Over 60 days",o.over60>0?"bad":"")]);
+
+  const t=tag("tickets"),ta=tag("prev")&&'<span class="tag">Sample arrows</span>';
+  $("thead").innerHTML=["Rank","Advisor","Hours sold","ROs","Hrs / RO"+ta,"CP $ / RO"+ta,"Open tickets"+t,"Over 30 days"+t].map(h=>`<span>${h}</span>`).join("");
+
+  const list=data.advisors.map(a=>({name:a[0],ros:a[1],hours:a[2],hpr:a[3],cp:a[4],open:a[5],old:a[6],was:(v.advisors||{})[a[0]]||[]}))
+    .filter(a=>a.ros==null||a.ros>=MIN_RO_RANK).sort((a,b)=>(b.hours??-1)-(a.hours??-1));
+  const max=Math.max(1,...list.map(a=>a.hours||0)),size=isFluid()?Infinity:PAGE_SIZE;
+  list.forEach((a,i)=>{a.rank=a.hours==null?null:i+1;a.w=(a.hours||0)/max*100});
+  pages=[];for(let i=0;i<list.length;i+=size)pages.push(list.slice(i,i+size));
+  if(page>=pages.length)page=0;
+  drawPage();
+  const e=data.elr||{},types=[["cp","CP"],["warranty","Warranty"],["internal","Internal"]].filter(([k])=>e[k]);
+  const sum=f=>types.reduce((n,[k])=>n+(+e[k][f]||0),0);
+  const byType=types.map(([k,l])=>l+" "+show(e[k].labor/e[k].hours,n=>"$"+n.toFixed(0))).join(" · ");
+  const card=(k,t,val,d)=>`<div class="ld"><div class="cat">${t}${tag(k)}</div><div class="big">${val}</div><div class="def">${d}</div></div>`;
+  $("side").innerHTML="<h2>Service metrics MTD</h2>"+
+    card("mpi","MPI advisor utilization",show(m.mpi,n=>Math.round(n*100)+"%")+arrow(m.mpi==null?null:m.mpi*100,v.mpi==null?null:v.mpi*100,1,0,(n,up)=>n+(n===1?" pt ":" pts ")+(up?"higher":"lower")),"Tekion Technology Utilization report")+
+    card("checkin","Average check-in time",m.checkinSec==null?DASH:show(m.checkinSec,mmss)+"<small>min</small>"+arrow(m.checkinSec,v.checkinSec,-1,0,(n,up)=>(n<60?n+" sec ":mmss(n)+" min ")+(up?"slower":"faster")),"Check-in start to Create RO")+
+    card("elr","ELR, all pay types",show(sum("labor")/sum("hours"),n=>"$"+n.toFixed(2))+arrow(sum("labor")/sum("hours"),v.elr,1,2,(n,up)=>"$"+n.toFixed(2)+(up?" higher":" lower")),byType||"Labor sales ÷ bill hours")+
+    card("declined","Declined sales",show(m.declined,money)+arrow((v.declinedDays||[])[0],(v.declinedDays||[])[1],-1,0,(n,up)=>money(n)+(up?" more":" less")),"MTD total · arrow compares daily declines");
+  drawTicker();
+}
+
+function drawPage(){
+  const p=pages[page]||[],rows=$("rows");
+  rows.style.gridTemplateRows=`repeat(${Math.max(pages.length>1?PAGE_SIZE:p.length,5)},minmax(0,1fr))`;
+  rows.innerHTML=p.map(a=>`<div class="row${a.rank&&a.rank<=3?" top":""}">
+    <div class="rk">${a.rank??DASH}</div><div class="nm">${esc(a.name)}</div>
+    <div class="hrs" data-l="Hours"><u><i style="width:${a.w.toFixed(1)}%"></i></u><span class="num">${show(a.hours,n=>n.toFixed(1))}</span></div>
+    <div class="r" data-l="ROs">${show(a.ros,int)}</div><div class="r t" data-l="Hrs/RO"><b>${show(a.hpr,n=>n.toFixed(2))}</b>${arrow(a.hpr,a.was[0],1,2)}</div>
+    <div class="r t" data-l="CP $/RO"><b>${show(a.cp,money)}</b>${arrow(a.cp,a.was[1],1)}</div><div class="r t" data-l="Open"><b>${show(a.open,int)}</b>${arrow(a.open,a.was[2],-1)}</div>
+    <div class="r${a.old>0?" old":""}" data-l="30+ d">${show(a.old,int)}</div></div>`).join("");
+  $("pageLabel").textContent="Ranked by hours sold · advisors with "+MIN_RO_RANK+"+ ROs"+(pages.length>1?` · page ${page+1} of ${pages.length}`:"");
+  clearTimeout(rot);
+  if(pages.length>1)rot=setTimeout(()=>{page=(page+1)%pages.length;drawPage()},PAGE_SECONDS*1000);
+}
+/* Rebuilt only when the counts change, so a data refresh never makes the ticker jump */
+function drawTicker(){
+  const d=data.daily||[],key=JSON.stringify(d);
+  $("tickLab").innerHTML="Daily ROs"+tag("daily");
+  if(key===tickKey)return;tickKey=key;
+  const tr=$("track");if(!d.length){tr.innerHTML="";return}
+  const best=Math.max(...d.map(x=>+x[1]));
+  const once=d.map(x=>`<div class="day${+x[1]===best?" best":""}"><span>${esc(day(x[0]))}</span><b>${show(x[1],int)} ROs</b></div>`).join("");
+  tr.innerHTML=`<div class="grp">${once}</div>`;
+  const reps=Math.max(1,Math.ceil(1920/tr.firstChild.offsetWidth));   // early in the month, repeat to fill the screen
+  const g=`<div class="grp">${once.repeat(reps)}</div>`;
+  tr.innerHTML=g+g;
+  tr.style.animationDuration=tr.firstChild.offsetWidth/TICKER_SPEED+"s";
+  tr.style.animationDirection=TICKER_DIRECTION==="left"?"reverse":"normal";
+}
+
+/* ---------- code screen ---------- */
+const root=document.documentElement,STORE="lfs-service-unlocked";
+const mem={get(){try{return localStorage.getItem(STORE)}catch(e){return null}},set(v){try{v?localStorage.setItem(STORE,v):localStorage.removeItem(STORE)}catch(e){/* this device will ask again next time */}}};
+let typed="",tries=0,busy=false,refresh;
+const msg=(t,bad)=>{$("gateMsg").textContent=t;$("gateMsg").className=bad?"bad":""};
+const pips=()=>[...$("pips").children].forEach((e,i)=>e.classList.toggle("on",i<typed.length));
+$("keys").innerHTML=["1","2","3","4","5","6","7","8","9","Clear","0","Delete"].map(k=>`<button type="button" data-k="${k}"${k.length>1?' class="w"':""}>${k}</button>`).join("");
+const keys=[...$("keys").children];
+function unlock(){
+  root.classList.remove("locked");typed="";tries=0;pips();
+  tickKey="";load();clearInterval(refresh);refresh=setInterval(load,REFRESH_MIN*60000);
+}
+function lock(){
+  mem.set(null);clearInterval(refresh);clearTimeout(rot);root.classList.add("locked");
+  typed="";pips();msg("Enter the 5-digit code");scrollTo(0,0);keys[0].focus();
+}
+function pause(){
+  let n=WAIT_SECONDS;busy=true;keys.forEach(b=>b.disabled=true);
+  const step=()=>{if(n<=0){clearInterval(t);busy=false;tries=0;keys.forEach(b=>b.disabled=false);msg("Enter the 5-digit code");return}msg(`Too many tries. Wait ${n--} seconds.`,true)};
+  const t=setInterval(step,1000);step();
+}
+async function press(k){
+  if(busy)return;
+  if(k==="Clear")typed="";else if(k==="Delete")typed=typed.slice(0,-1);else if(typed.length<CODE_LENGTH)typed+=k;
+  pips();if(typed.length<CODE_LENGTH){if(typed)msg("Enter the 5-digit code");return}
+  busy=true;let resp=null;
+  try{resp=await fetch("/.netlify/functions/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin:typed})})}catch(e){typed="";pips();busy=false;msg("Couldn't reach the board. Check the connection and try again.",true);return}
+  let out={};try{out=await resp.json()}catch(e){}
+  busy=false;
+  if(resp.ok&&out.token){mem.set(out.token);unlock();return}
+  typed="";pips();
+  if(resp.status===429)pause();
+  else if(resp.status===503)msg("No code is set up yet for this board.",true);
+  else if(++tries>=MAX_TRIES)pause();else msg("That code didn't work. Try again.",true);
+}
+$("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b)press(b.dataset.k)});
+$("lock").addEventListener("click",lock);
+addEventListener("keydown",e=>{
+  if(!root.classList.contains("locked")||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==="Backspace"){e.preventDefault();press("Delete")}else if(e.key==="Escape")press("Clear");
+  else{ // arrow keys move around the keypad, for TV remotes
+    const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];if(!d)return;e.preventDefault();
+    const i=keys.indexOf(document.activeElement);(keys[i<0?0:i+d]||keys[i]).focus();
+  }
+});
+
+layout();tick();
+(async()=>{
+  if(mem.get())return unlock();   // load() sends the kept token; a stale one lands back here on the keypad
+  keys[0].focus({preventScroll:true});
+})();
+addEventListener("resize",layout);
+setInterval(tick,5000);
+document.fonts?.ready.then(()=>{if(!root.classList.contains("locked")){tickKey="";drawTicker()}});
+}
+</script>
+</body>
+</html>
