@@ -301,7 +301,7 @@ const arrow=(now,prev,better,dp=0,words)=>{
   if(now==null||prev==null||!isFinite(now)||!isFinite(prev))return "";
   const k=10**dp,d=(Math.round(now*k)-Math.round(prev*k))/k,c=d===0?"eq":d*better>0?"up":"dn";
   const say={up:"Better than previous day",dn:"Worse than previous day",eq:"No change from previous day"}[c];
-  return `<i class="ar ${c}" role="img" aria-label="${say}"></i>`+(words?`<span class="chg">${d===0?"No change":esc(words(Math.abs(d),d>0))}</span>`"");
+  return `<i class="ar ${c}" role="img" aria-label="${say}"></i>`+(words?`<span class="chg">${d===0?"No change":esc(words(Math.abs(d),d>0))}</span>`:");
 };
 let data=SNAPSHOT,page=0,pages=[],rot,tickKey="";
 const tag=k=>(data.sample||[]).includes(k)?'<span class="tag">Sample</span>':"";
