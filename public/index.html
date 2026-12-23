@@ -303,7 +303,7 @@ const arrow=(now,prev,better,dp=0,words)=>{
   const say={up:"Better than previous day",dn:"Worse than previous day",eq:"No change from previous day"}[c];
   return `<i class="ar ${c}" role="img" aria-label="${say}"></i>`+(words?`<span class="chg">${d===0?"No change":esc(words(Math.abs(d),d>0))}</span>`:"");
 };
-let data=SNAPSHOT,page=0,pages=[],rot,tickKey="";
+let data=SNAPSHOT,page=0,pages=[],rot,tickKey="",feedOk=false;const tellMaster=()=>{if(parent!==window)parent.postMessage({lfsService:document.documentElement.classList.contains("locked")?"locked":feedOk?"ready":"empty"},"*")};
 const tag=k=>(data.sample||[]).includes(k)?'<span class="tag">Sample</span>':"";
 
 /* ---------- layout: fixed 1920x1080 on TVs, scrolling page elsewhere. ?view=tv or ?view=mobile forces one ---------- */
@@ -323,8 +323,8 @@ const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString("en-US",{ho
 async function load(){
   if(API_URL)try{const r=await fetch(API_URL,{cache:"no-store",headers:{"x-view-token":mem.get()||""}});
     if(r.status===401){lock();return}
-    if(r.ok){const j=await r.json();if(j.advisors&&j.store)data=j}}catch(e){/* keep the last good data on screen */}
-  render();
+    if(r.ok){const j=await r.json();if(j.advisors&&j.store){data=j;feedOk=true}}}catch(e){/* keep the last good data on screen */}
+  render();tellMaster();
 }
 function render(){
   const s=data.store||{},x=data.expense||{},o=data.open||{},m=data.metrics||{},v=data.prev||{};
@@ -404,7 +404,7 @@ function unlock(){
 }
 function lock(){
   mem.set(null);clearInterval(refresh);clearTimeout(rot);root.classList.add("locked");
-  typed="";pips();msg("Enter the 5-digit code");scrollTo(0,0);keys[0].focus();
+  typed="";pips();msg("Enter the 5-digit code");scrollTo(0,0);keys[0].focus();tellMaster();
 }
 function pause(){
   let n=WAIT_SECONDS;busy=true;keys.forEach(b=>b.disabled=true);
@@ -439,7 +439,7 @@ addEventListener("keydown",e=>{
 layout();tick();
 (async()=>{
   if(mem.get())return unlock();   // load() sends the kept token; a stale one lands back here on the keypad
-  keys[0].focus({preventScroll:true});
+  tellMaster();keys[0].focus({preventScroll:true});
 })();
 addEventListener("resize",layout);
 setInterval(tick,5000);
