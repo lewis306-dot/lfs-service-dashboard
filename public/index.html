@@ -322,7 +322,7 @@ const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString("en-US",{ho
 
 async function load(){
   if(API_URL)try{const r=await fetch(API_URL,{cache:"no-store",headers:{"x-view-token":mem.get()||""}});
-    if(r.status===401){lock();return}
+    if(r.status===401){lock();openFromLink();return}
     if(r.ok){const j=await r.json();if(j.advisors&&j.store){data=j;feedOk=true}}}catch(e){/* keep the last good data on screen */}
   render();tellMaster();
 }
@@ -402,6 +402,18 @@ function unlock(){
   root.classList.remove("locked");typed="";tries=0;pips();
   tickKey="";load();clearInterval(refresh);refresh=setInterval(load,REFRESH_MIN*60000);
 }
+/* TVs: ?key=CODE in the address opens the board without anyone typing (added for TV Control). Tried once per page load. */
+let linkTried=false;
+async function openFromLink(){
+  const k=new URLSearchParams(location.search).get("key");
+  if(linkTried||!/^\d{5}$/.test(k||""))return false;
+  linkTried=true;
+  try{
+    const r=await fetch("/.netlify/functions/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin:k})});
+    const out=await r.json();if(r.ok&&out.token){mem.set(out.token);unlock();return true}
+  }catch(e){/* the keypad is still there */}
+  return false;
+}
 function lock(){
   mem.set(null);clearInterval(refresh);clearTimeout(rot);root.classList.add("locked");
   typed="";pips();msg("Enter the 5-digit code");scrollTo(0,0);keys[0].focus();tellMaster();
@@ -439,6 +451,7 @@ addEventListener("keydown",e=>{
 layout();tick();
 (async()=>{
   if(mem.get())return unlock();   // load() sends the kept token; a stale one lands back here on the keypad
+  if(await openFromLink())return;
   tellMaster();keys[0].focus({preventScroll:true});
 })();
 addEventListener("resize",layout);
