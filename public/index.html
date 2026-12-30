@@ -257,7 +257,7 @@ const SNAPSHOT = {
   period:"December 1–23, 2026",
   source:"Store and advisor totals from the 12/23 scoreboard",
   sample:["expense","open","tickets","mpi","checkin","elr","declined","daily","prev"],
-  store:{sales:342000, ros:829, hours:1176.3},
+  store:{sales:342000, gross:195800, ros:829, hours:1176.3},
   expense:{policy:4215, unapplied:2680, supplies:9860},
   open:{total:96, over30:14, over60:5},           // over30 includes over60
   metrics:{mpi:.84, checkinSec:462, declined:86420},
@@ -322,20 +322,21 @@ const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString("en-US",{ho
 
 async function load(){
   if(API_URL)try{const r=await fetch(API_URL,{cache:"no-store",headers:{"x-view-token":mem.get()||""}});
-    if(r.status===401){lock();openFromLink();return}
+    if(r.status===401){lock();return}
     if(r.ok){const j=await r.json();if(j.advisors&&j.store){data=j;feedOk=true}}}catch(e){/* keep the last good data on screen */}
   render();tellMaster();
 }
 function render(){
   const s=data.store||{},x=data.expense||{},o=data.open||{},m=data.metrics||{},v=data.prev||{};
+  const sg=s.gross??s.sales, sgl=s.gross!=null?"Service gross":"Total sales";
   $("period").textContent=data.period+" · MTD";
   $("source").textContent=data.source||"";
 
   const kv=(v,l,c="")=>`<div class="kv ${c}"><div class="num">${v}</div><div>${l}</div></div>`;
   const box=(c,t,items)=>`<div class="box" style="--c:${c};--n:${items.length}"><h2>${t}</h2>${items.join("")}</div>`;
   $("boxes").innerHTML=
-    box("var(--lfs)","Lewis Ford"+(tag("prev")&&'<span class="tag">Sample arrows</span>'),[kv(show(s.sales,kMoney),"Total sales"),kv(show(s.ros,int),"ROs"),kv(show(s.hours,n=>n.toFixed(1)),"Hours sold"),
-      kv(show(s.hours/s.ros,n=>n.toFixed(2))+arrow(s.hours/s.ros,v.hpr,1,2),"Hrs / RO"),kv(show(s.sales/s.ros,money)+arrow(s.sales/s.ros,v.dpr,1),"$ / RO")])+ 
+    box("var(--lfs)","Lewis Ford"+(tag("prev")&&'<span class="tag">Sample arrows</span>'),[kv(show(sg,kMoney),sgl),kv(show(s.ros,int),"ROs"),kv(show(s.hours,n=>n.toFixed(1)),"Hours sold"),
+      kv(show(s.hours/s.ros,n=>n.toFixed(2))+arrow(s.hours/s.ros,v.hpr,1,2),"Hrs / RO"),kv(show(sg/s.ros,money)+arrow(sg/s.ros,v.dpr,1),"$ / RO")])+
     box("#93a8c6","Expenses MTD"+tag("expense"),[kv(show(x.policy,money),"Service policy"),kv(show(x.unapplied,money),"Unapplied time"),kv(show(x.supplies,money),"Shop supplies")])+
     box("var(--red)","Open ROs"+tag("open"),[kv(show(o.total,int)+arrow(o.total,v.open,-1),"Total open"),kv(show(o.over30,int),"Over 30 days",o.over30>0?"warn":""),kv(show(o.over60,int),"Over 60 days",o.over60>0?"bad":"")]);
 
@@ -402,18 +403,6 @@ function unlock(){
   root.classList.remove("locked");typed="";tries=0;pips();
   tickKey="";load();clearInterval(refresh);refresh=setInterval(load,REFRESH_MIN*60000);
 }
-/* TVs: ?key=CODE in the address opens the board without anyone typing (added for TV Control). Tried once per page load. */
-let linkTried=false;
-async function openFromLink(){
-  const k=new URLSearchParams(location.search).get("key");
-  if(linkTried||!/^\d{5}$/.test(k||""))return false;
-  linkTried=true;
-  try{
-    const r=await fetch("/.netlify/functions/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin:k})});
-    const out=await r.json();if(r.ok&&out.token){mem.set(out.token);unlock();return true}
-  }catch(e){/* the keypad is still there */}
-  return false;
-}
 function lock(){
   mem.set(null);clearInterval(refresh);clearTimeout(rot);root.classList.add("locked");
   typed="";pips();msg("Enter the 5-digit code");scrollTo(0,0);keys[0].focus();tellMaster();
@@ -451,7 +440,6 @@ addEventListener("keydown",e=>{
 layout();tick();
 (async()=>{
   if(mem.get())return unlock();   // load() sends the kept token; a stale one lands back here on the keypad
-  if(await openFromLink())return;
   tellMaster();keys[0].focus({preventScroll:true});
 })();
 addEventListener("resize",layout);
