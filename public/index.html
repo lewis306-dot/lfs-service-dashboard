@@ -256,11 +256,11 @@ const MAX_TRIES = 5, WAIT_SECONDS = 30;
 const SNAPSHOT = {
   period:"December 1–23, 2026",
   source:"Store and advisor totals from the 12/23 scoreboard",
-  sample:["expense","open","tickets","mpi","checkin","elr","declined","daily","prev"],
+  sample:["expense","open","tickets","mpi","checkin","elr","declined","wip","daily","prev"],
   store:{sales:342000, gross:195800, ros:829, hours:1176.3},
   expense:{policy:4215, unapplied:2680, supplies:9860},
   open:{total:96, over30:14, over60:5},           // over30 includes over60
-  metrics:{mpi:.84, checkinSec:462, declined:86420},
+  metrics:{mpi:.84, checkinSec:462, declined:86420, wip:96400, wipRos:96},
   // ELR = labor sales ÷ bill hours, by pay type. The big number is all pay types combined.
   elr:{cp:{labor:93080, hours:588}, warranty:{labor:45625, hours:306}, internal:{labor:36247, hours:282.3}},
   // Where each number stood at the end of the previous business day. Drives the arrows.
@@ -358,7 +358,8 @@ function render(){
     card("mpi","MPI advisor utilization",show(m.mpi,n=>Math.round(n*100)+"%")+arrow(m.mpi==null?null:m.mpi*100,v.mpi==null?null:v.mpi*100,1,0,(n,up)=>n+(n===1?" pt ":" pts ")+(up?"higher":"lower")),"Tekion Technology Utilization report")+
     card("checkin","Average check-in time",m.checkinSec==null?DASH:show(m.checkinSec,mmss)+"<small>min</small>"+arrow(m.checkinSec,v.checkinSec,-1,0,(n,up)=>(n<60?n+" sec ":mmss(n)+" min ")+(up?"slower":"faster")),"Check-in start to Create RO")+
     card("elr","ELR, all pay types",show(sum("labor")/sum("hours"),n=>"$"+n.toFixed(2))+arrow(sum("labor")/sum("hours"),v.elr,1,2,(n,up)=>"$"+n.toFixed(2)+(up?" higher":" lower")),byType||"Labor sales ÷ bill hours")+
-    card("declined","Declined sales",show(m.declined,money)+arrow((v.declinedDays||[])[0],(v.declinedDays||[])[1],-1,0,(n,up)=>money(n)+(up?" more":" less")),"MTD total · arrow compares daily declines");
+    card("declined","Declined sales",show(m.declined,money)+arrow((v.declinedDays||[])[0],(v.declinedDays||[])[1],-1,0,(n,up)=>money(n)+(up?" more":" less")),"MTD total · arrow compares daily declines")+
+    card("wip","Unbilled RO $",show(m.wip,money),m.wipRos==null?"Tekion WIP by Service report":show(m.wipRos,int)+" open ROs · Tekion WIP by Service");
   drawTicker();
 }
 
