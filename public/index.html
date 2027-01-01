@@ -229,12 +229,29 @@ html.fluid body{overflow-x:clip;-webkit-text-size-adjust:100%}
 }
 </style>
 </div>
+<style>
+#abar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:60;display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:8px solid var(--gold);border-radius:12px;padding:10px 16px;font:600 15px/1.3 Inter,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:min(96vw,1060px)}
+#abar.show{display:flex}
+#abar .t{font-weight:700;white-space:nowrap}
+#abar input[type=date]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:600 14px Inter,sans-serif;color-scheme:dark}
+#abar button{background:var(--gold);color:#141414;border:0;border-radius:7px;padding:7px 14px;font:700 14px Inter,sans-serif;cursor:pointer}
+#abar a{color:var(--gold);font-weight:700;white-space:nowrap}
+#abar .st{color:var(--dim);font-weight:600}
+</style>
+<div id="abar" role="group" aria-label="Previous month controls"></div>
 <script>
 {
 /* ============================================================
    SETTINGS
    ============================================================ */
 const API_URL = "/.netlify/functions/feed"; // hosted feed: returns the same shape as SNAPSHOT (server checks the view token)
+/* Archive mode (Jan 1, 2027): ?month=YYYY-MM shows that month's final snapshot instead of the live feed;
+   &range=YYYY-MM-DD_YYYY-MM-DD shows a recalculated variant. Recalculation is requested, not instant:
+   the request is recorded here and a scheduled job re-pulls Tekion for the range (see the archive bar). */
+const AQ = new URLSearchParams(location.search);
+const A_MONTH = /^\d{4}-\d{2}$/.test(AQ.get("month") || "") ? AQ.get("month") : "";
+const A_RANGE = /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(AQ.get("range") || "") ? AQ.get("range") : "";
+const ARCHIVE_URL = A_MONTH ? "/.netlify/functions/archive?month=" + A_MONTH + (A_RANGE ? "&range=" + A_RANGE : "") : "";
 const REFRESH_MIN = 5;           // how often live data reloads
 const PAGE_SIZE = 8;             // advisors per page on the TV
 const PAGE_SECONDS = 15;         // seconds per page when there is more than one
@@ -321,7 +338,7 @@ const layout=()=>{
 const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})};
 
 async function load(){
-  if(API_URL)try{const r=await fetch(API_URL,{cache:"no-store",headers:{"x-view-token":mem.get()||""}});
+  if(API_URL)try{const r=await fetch(ARCHIVE_URL || API_URL,{cache:"no-store",headers:{"x-view-token":mem.get()||""}});
     if(r.status===401){lock();return}
     if(r.ok){const j=await r.json();if(j.advisors&&j.store){data=j;feedOk=true}}}catch(e){/* keep the last good data on screen */}
   render();tellMaster();
@@ -446,6 +463,38 @@ layout();tick();
 addEventListener("resize",layout);
 setInterval(tick,5000);
 document.fonts?.ready.then(()=>{if(!root.classList.contains("locked")){tickKey="";drawTicker()}});
+}
+/* Archive bar (archive mode only): month label, links to recalculated ranges, and the recalculate form.
+   Recalculating records a request; a scheduled job re-pulls Tekion for the range and stores the variant,
+   and this bar picks it up on its minute check and offers the link (or jumps to it if you just asked). */
+if(A_MONTH){
+  const bar=$("abar"),mname=new Date(A_MONTH+"-02T12:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const first=A_MONTH+"-01",lastD=new Date(+A_MONTH.slice(0,4),+A_MONTH.slice(5,7),0).getDate(),last=A_MONTH+"-"+String(lastD).padStart(2,"0");
+  const cur=A_RANGE?A_RANGE.split("_"):null;
+  bar.innerHTML=`<span class="t">${mname} — ${cur?"recalculated "+cur[0]+" to "+cur[1]:"final snapshot"}</span>`+
+    (cur?`<a href="?month=${A_MONTH}">Final snapshot</a>`:"")+
+    `<span class="st" id="abarVars"></span>`+
+    `<label>From <input type="date" id="abFrom" min="${first}" max="${last}" value="${cur?cur[0]:first}"></label>`+
+    `<label>To <input type="date" id="abTo" min="${first}" max="${last}" value="${cur?cur[1]:last}"></label>`+
+    `<button type="button" id="abGo">Recalculate</button><span class="st" id="abMsg"></span>`;
+  const showBar=()=>bar.classList.toggle("show",!root.classList.contains("locked"));
+  showBar();setInterval(showBar,3000);
+  const list=async()=>{try{const r=await fetch("/.netlify/functions/archive?month="+A_MONTH+"&list=1",{cache:"no-store",headers:{"x-view-token":mem.get()||""}});if(!r.ok)return;const j=await r.json();
+    const v=$("abarVars");if(v)v.innerHTML=(j.recalcs||[]).map(x=>`<a href="?month=${A_MONTH}&range=${x.start}_${x.end}">${x.start.slice(5)} to ${x.end.slice(5)}</a>`).join(" · ");
+    if(window._abWant&&(j.recalcs||[]).some(x=>x.start+"_"+x.end===window._abWant))location.href="?month="+A_MONTH+"&range="+window._abWant;
+  }catch(e){}};
+  list();setInterval(list,60000);
+  $("abGo").addEventListener("click",async()=>{
+    const s=$("abFrom").value,e=$("abTo").value,msg=$("abMsg");
+    if(!s||!e||s>e){msg.textContent="Pick a valid range inside the month.";return}
+    if(s===first&&e===last){location.href="?month="+A_MONTH;return}
+    msg.textContent="Requesting…";
+    try{const r=await fetch("/.netlify/functions/archive",{method:"POST",headers:{"content-type":"application/json","x-view-token":mem.get()||""},body:JSON.stringify({type:"recalc-request",month:A_MONTH,start:s,end:e})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){window._abWant=s+"_"+e;msg.textContent="Recalculation requested — a fresh Tekion pull runs within about 15 minutes in board hours. This page updates when it's ready.";list();}
+      else msg.textContent=j.error||"That request didn't go through.";
+    }catch(err){msg.textContent="Couldn't reach the board. Try again."}
+  });
 }
 </script>
 </body>
